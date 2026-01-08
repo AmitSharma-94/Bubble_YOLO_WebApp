@@ -1,0 +1,10 @@
+Results Summary
+Date: 2025-12-11
+Time: 11-18-07
+Type: video
+Model: yolov7 (extra-large), segment
+Tracked Bubbles: 652
+Avg Confidence: 91.1%
+Void Fraction (Avg): 8.51%
+Mean Velocity Y: 147.12 px/s
+Video Dimensions: 1024 x 1024 px

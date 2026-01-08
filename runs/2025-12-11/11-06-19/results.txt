@@ -1,0 +1,13 @@
+Results Summary
+Date: 2025-12-11
+Time: 11-06-19
+Type: image
+Model: yolov5 (small), segment
+Number of bubbles: 6
+Image Dimensions: 640 x 640 px
+Void Fraction: 22.26%
+Avg Confidence: 96.4%
+Max Confidence: 97.7%
+Min Confidence: 91.6%
+Real World Unit: mm
+Conversion Factor: 0.0009765625

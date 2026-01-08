@@ -1,0 +1,13 @@
+train: ../datasets/YOLOv5_dataset_bubble/train/images
+val: ../datasets/YOLOv5_dataset_bubble/valid/images
+test: ../datasets/YOLOv5_dataset_bubble/test/images
+
+nc: 1
+names: ['bubble']
+
+roboflow:
+  workspace: university-project-yi5xg
+  project: 
+  version: 2
+  license: MIT
+  url: 

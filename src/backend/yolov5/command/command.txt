@@ -1,0 +1,52 @@
+"Created by: Amit Sharma, Date: 23.07.2024"  
+"This file provides information about the command used for training YOLOv5 models, for a general tutorial regarding the use of commands, please refer to the tutorial page in YOLOv5 by Ultralytics"
+------------------------------------------------------------------------------------------------------------------
+# For Training on Custom Dataset:
+
+# Training YOLOv5 using pre-trained weights on the custom dataset(bubbles):
+
+"Datasets folder contains data.yaml file, inside this file information regarding how to create train-val-test folder containing images & labels(.txt)can be found. Enter the desired model e.g.
+(yolov5s-seg.pt) will download trained weights of segmentation YOLOv5 and can be trained for the custom dataset as part of transfer learning"
+
+python segment/train.py --img 640 --epochs 300 --data datasets/data.yaml --weights yolov5s-seg.pt --cache
+
+"Accordingly Yolov5(n, m, l, x) can be selected"
+
+# Training YOLOv5 models from scratch:
+
+# Use for Mac:
+python segment/train.py --img 640 --epochs 300 --data datasets/data.yaml --weights '' --cfg yolov5s-seg.yaml
+
+# Use for Windows(worked)
+python segment/train.py --img 640 --epochs 300 --data datasets/data.yaml --weights [string]::Empty --cfg yolov5s-seg.yaml
+
+------------------------------------------------------------------------------------------------------------------
+
+# For validation custom datasets:
+"trained weights for YOLOv5s can be found in folder: runs/Yolov5s_pre, and for model m, & x:
+
+# use this one:
+python segment/val.py --weights runs/Yolov5s_pre/best.pt --data datasets/data.yaml --img 640
+
+------------------------------------------------------------------------------------------------------------------
+
+# For prediction custom datasets:
+# To ascertain prediction results on test data using YOLOv5s model:
+# Use this one: use predict1.py for project:
+
+python segment/predict.py --weights runs/Yolov5s_pre/best.pt --data datasets/data.yaml --img 640 --conf 0.25 --source datasets/test/images
+
+# To use Retina mask feature for predictions:
+
+python segment/predict.py --weights runs/Yolov5s_pre/best.pt --data datasets/data.yaml --img 640 --conf 0.25 --source datasets/test/images --retina-mask
+
+# When calculate metrics on test data use this:
+
+python segment/pred_metric.py --weights runs/Yolov5s_pre/best.pt --data datasets/data.yaml --task test --conf 0.25 --iou 0.45 --project runs/predict-seg --batch 1
+----------------------------------------------------------------------------------------------------------------
+
+# Prediction on videos:
+
+python segment/predict1.py --weights runs/Yolov5s_pre/best.pt --source datasets/videos/Blasenschwarm/B60mm.avi
+
+----------------------------------------------------------------------------------------------------------------

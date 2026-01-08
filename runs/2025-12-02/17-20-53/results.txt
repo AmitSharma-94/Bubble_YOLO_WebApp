@@ -1,0 +1,13 @@
+Results Summary
+Date: 2025-12-02
+Time: 17-20-53
+Type: image
+Model: yolov5 (small), detect
+Number of bubbles: 7
+Image Dimensions: 640 x 640 px
+Void Fraction: 34.56%
+Avg Confidence: 97.1%
+Max Confidence: 101.8%
+Min Confidence: 91.6%
+Real World Unit: cm
+Conversion Factor: 0.00390625

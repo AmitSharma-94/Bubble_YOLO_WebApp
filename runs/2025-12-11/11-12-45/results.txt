@@ -1,0 +1,11 @@
+Results Summary
+Date: 2025-12-11
+Time: 11-12-45
+Type: video
+Model: yolov5 (small), detect
+Tracked Bubbles: 1198
+Avg Confidence: 91.3%
+Void Fraction (Avg): 35.44%
+Mean Velocity Y: 143.62 px/s
+Video Dimensions: 1024 x 1024 px
+Real-World Mean Velocity Y: 11.22 mm/s

@@ -1,0 +1,14 @@
+Results Summary
+Date: 2025-12-23
+Time: 14-49-25
+Type: image
+File Name: BubGAN_0210_jpg.rf.00cec21eee5f20f1380add8a1b90a4a0.jpg
+Model: yolov5 (small), segment
+Number of bubbles: 11
+Image Dimensions: 640 x 640 px
+Void Fraction: 4.67%
+Avg Confidence: 96.9%
+Max Confidence: 97.8%
+Min Confidence: 96.3%
+Real World Unit: mm
+Conversion Factor: 0.002197265625

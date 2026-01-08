@@ -1,0 +1,11 @@
+Results Summary
+Date: 2025-12-23
+Time: 17-10-48
+Type: video
+File Name: Blasenschwarm60mm.mp4
+Model: yolov5 (small), detect
+Tracked Bubbles: 1610
+Avg Confidence: 88.8%
+Void Fraction (Avg): 37.94%
+Mean Velocity Y: 134.75 px/s
+Video Dimensions: 1024 x 1024 px

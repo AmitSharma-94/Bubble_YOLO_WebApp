@@ -1,0 +1,42 @@
+datasets --> under yolov7 (it includes the folder Bub_GAN_new_yolov7_pytorch)
+Bub_GAN_new_yolov7_pytorch.yaml --> under yolov7/seg/data
+test.py & predict_without_bbx.py --> under yolov7/seg/segment
+train_plots.py : Run separately. Plots multiple training eval metrics on same graph
+
+Some useful commands (these are given for Yolov5, might need modification for Yolov7):
+
+python segment/train.py --img 640 --epochs 3 --data datasets/data.yaml --weights yolov5s-seg.pt --cache
+For model m:
+python segment/train.py --img 640 --epochs 300 --data datasets/data.yaml --weights yolov5m-seg.pt --cache 
+python segment/train.py --img 640 --batch 16 --epochs 3 --data coco128-seg.yaml --weights yolov5s-seg.pt --cache
+python segment/train.py --img 320 --batch 128 --epochs 100 --data {dataset.location}/data.yaml --weights yolov5s-seg.pt --name custom-dataset
+
+# Training on custom datasets:
+# Mac
+python segment/train.py --img 640 --epochs 10 --data datasets/data.yaml --weights '' --cfg yolov5s-seg.yaml
+# Windows(worked)
+python segment/train.py --img 640 --epochs 10 --data datasets/data.yaml --weights [string]::Empty --cfg yolov5s-seg.yaml
+                                                     					   											yolov5m-seg.yaml
+                                                      					   											yolov5l-seg.yaml
+                                                                                           											yolov5x-seg.yaml
+----------------------------------------------------------------------------------------------------------------------------------------------
+# Validation on custom datasets
+# Demo
+python segment/val.py --weights yolov5s-seg.pt --data coco.yaml --img 640 --half
+python segment/val.py --weights runs/train-seg/exp11/weights/best.pt --data coco.yaml --img 640 --half
+# Use this one:
+python segment/val.py --weights runs/train-seg/exp9/weights/best.pt --data datasets/data.yaml --img 640 --half
+python segment/val.py --weights runs/train-seg/exp/weights/best.pt --data datasets/data.yaml --img 640 --half
+---------------------------------------------------------------------------------------------------------------------------------------------
+# Prediction (inference) on custom datasets:
+# Demo
+python segment/predict.py --weights yolov5s-seg.pt --img 640 --conf 0.25 --source data/images
+python segment/predict.py --weights runs/train-seg/exp11/weights/best.pt --img 640 --conf 0.25 --source data/images
+
+# Use this one: use predict1.py for project (doesn't display the bounding boxes) --> use 'predict_without_bbx.py' instead of 'predict1.py'
+python segment/predict.py --weights runs/train-seg/exp10/weights/best.pt --data datasets/data.yaml --img 640 --conf 0.25 --source datasets/test/images
+python segment/predict1.py --weights runs/train-seg/exp11/weights/best.pt --data datasets/data.yaml --img 640 --conf 0.25 --source datasets/test/images
+
+# To calculate metrics on test data use this --> use 'test.py' instead of 'pred_metric.py'
+python segment/pred_metric.py --weights runs/train-seg/exp/weights/best.pt --data datasets/data.yaml --task test --conf 0.25 --iou 0.45 --project runs/predict-seg --batch 1
+
