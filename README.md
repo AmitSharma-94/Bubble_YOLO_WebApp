@@ -89,7 +89,7 @@ python app.py
 
 npm run dev
 
-# Activate backend
+# Activate the backend
 
 yolo_env\Scripts\activate
 cd src/backend
