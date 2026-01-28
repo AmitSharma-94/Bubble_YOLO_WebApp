@@ -77,6 +77,7 @@ const ModelSelector = () => {
           setFrameCount(frameCount || null);
           setModelDetails({ detectionType, modelType, modelSize });
           if (stats) {
+            console.log('[ModelSelector] Setting video stats with histogram:', stats.histogram);
             setVideoStats({
               trackedCount: stats.trackedCount,
               confAvg: stats.confAvg,
@@ -86,6 +87,8 @@ const ModelSelector = () => {
               meanVelocityY: stats.meanVelocityY ?? null,
               videoWidth: stats.videoWidth ?? null,
               videoHeight: stats.videoHeight ?? null,
+              histogram: stats.histogram,
+              tracks: stats.tracks,
             });
           } else {
             setVideoStats(null);

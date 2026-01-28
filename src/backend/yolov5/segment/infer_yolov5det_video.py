@@ -70,10 +70,12 @@ def infer_yolov5det_video(
     void_fraction_sum = 0.0
     track_history = {} # {tid: [(frame_idx, y_center), ...]}
     track_areas = {} # {tid: [area, ...]}
+    cancelled = False  # Track if we were cancelled
     dataset = LoadImages(video_path, img_size=imgsz, stride=stride, auto=pt)
     for path, im, im0s, _, _ in dataset:
         if cancel_check and cancel_check():
             print("[YOLOv5 DET] Cancel requested, stopping.")
+            cancelled = True
             break
         # Convert to tensor
         im_tensor = torch.from_numpy(im).to(device_t)
@@ -233,10 +235,17 @@ def infer_yolov5det_video(
                 'velocity': float(v)
             })
 
+
     if all_diameters:
         counts, bin_edges = np.histogram(all_diameters, bins=10)
         hist_data['binEdges'] = bin_edges.tolist()
         hist_data['counts'] = counts.tolist()
+        print(f"[YOLOv5 DET] Histogram generated with {len(all_diameters)} diameter values")
+        print(f"[YOLOv5 DET] Bin edges: {hist_data['binEdges']}")
+        print(f"[YOLOv5 DET] Counts: {hist_data['counts']}")
+    else:
+        print("[YOLOv5 DET] No diameters found for histogram (cancelled={})".format(cancelled))
+
 
     # write meta
     try:

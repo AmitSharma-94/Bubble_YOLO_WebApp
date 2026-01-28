@@ -30,12 +30,18 @@ ChartJS.register(
 const VideoResult = () => {
   const navigate = useNavigate();
   const { processedVideoUrl, frameCount, modelDetails, videoStats, uploadedFile } = useAppContext();
-  const [realWorldWidth, setRealWorldWidth] = useState<string>('');
-  const [realWorldHeight, setRealWorldHeight] = useState<string>('');
-  // Active values used for internal calculations and scaling
-  const [activeRWWidth, setActiveRWWidth] = useState<string>('');
-  const [activeRWHeight, setActiveRWHeight] = useState<string>('');
-  const [unit, setUnit] = useState<'cm' | 'mm'>('cm');
+
+  // Real-World Velocity state (independent section)
+  const [velocityWidth, setVelocityWidth] = useState<string>('');
+  const [velocityHeight, setVelocityHeight] = useState<string>('');
+  const [velocityUnit, setVelocityUnit] = useState<'cm' | 'mm'>('cm');
+
+  // Real-World Histogram state (independent section)
+  const [histWidth, setHistWidth] = useState<string>('');
+  const [histHeight, setHistHeight] = useState<string>('');
+  const [histUnit, setHistUnit] = useState<'cm' | 'mm'>('cm');
+  const [activeHistUnit, setActiveHistUnit] = useState<'cm' | 'mm'>('cm');
+  const [conversionFactor, setConversionFactor] = useState<number | null>(null);
 
   const videoUrl = useMemo(() => processedVideoUrl || '', [processedVideoUrl]);
 
@@ -55,25 +61,42 @@ const VideoResult = () => {
     document.body.removeChild(link);
   };
 
+  // Calculate real-world velocity (updates live as user types)
   const realVelocityY = useMemo(() => {
-    if (!videoStats?.meanVelocityY || !videoStats?.videoHeight || !activeRWHeight) return null;
-    const rwH = parseFloat(activeRWHeight);
+    if (!videoStats?.meanVelocityY || !videoStats?.videoHeight || !velocityHeight) return null;
+    const rwH = parseFloat(velocityHeight);
     if (isNaN(rwH) || rwH <= 0) return null;
     const pxH = videoStats.videoHeight;
     const factor = rwH / pxH;
     return videoStats.meanVelocityY * factor;
-  }, [videoStats, activeRWHeight]);
+  }, [videoStats, velocityHeight]);
 
   // Histogram Logic
   const hasHistogram = useMemo(() => {
-    return !!videoStats?.histogram &&
+    const result = !!videoStats?.histogram &&
       videoStats.histogram.binEdges &&
       videoStats.histogram.binEdges.length > 1;
+
+    console.log('[VideoResult] Histogram Check:', {
+      videoStats: videoStats,
+      hasHistogram: result,
+      histogramObject: videoStats?.histogram,
+      binEdgesLength: videoStats?.histogram?.binEdges?.length
+    });
+
+    return result;
   }, [videoStats]);
 
   const histogramData = useMemo(() => {
-    if (!videoStats?.histogram || videoStats.histogram.binEdges.length < 2) return { px: null, real: null };
+    console.log('[VideoResult] Computing histogramData...');
+
+    if (!videoStats?.histogram || videoStats.histogram.binEdges.length < 2) {
+      console.log('[VideoResult] No histogram data - returning null');
+      return { px: null, real: null };
+    }
+
     const { binEdges, counts } = videoStats.histogram;
+    console.log('[VideoResult] Histogram raw data:', { binEdges, counts });
 
     // Pixel Data
     const pxLabels = binEdges.slice(0, -1).map((e, i) => {
@@ -93,32 +116,35 @@ const VideoResult = () => {
       }]
     };
 
-    // Real World Data
-    let realData = null;
-    if (activeRWWidth && videoStats.videoWidth && videoStats.videoWidth > 0) {
-      const rwW = parseFloat(activeRWWidth);
-      if (!isNaN(rwW) && rwW > 0) {
-        const factor = rwW / videoStats.videoWidth;
-        const realLabels = binEdges.slice(0, -1).map((e, i) => {
-          const start = e * factor;
-          const end = binEdges[i + 1] * factor;
-          return `${start.toFixed(2)}-${end.toFixed(2)}`;
-        });
+    console.log('[VideoResult] Pixel histogram data:', pxData);
 
-        realData = {
-          labels: realLabels,
-          datasets: [{
-            label: `Bubble Count`,
-            data: counts,
-            backgroundColor: 'rgba(75, 192, 192, 0.5)',
-            borderColor: 'rgb(75, 192, 192)',
-            borderWidth: 1,
-          }]
-        };
-      }
+    // Real World Data - only generate when conversionFactor is set
+    let realData = null;
+    if (conversionFactor && conversionFactor > 0) {
+      const realLabels = binEdges.slice(0, -1).map((e, i) => {
+        const start = e * conversionFactor;
+        const end = binEdges[i + 1] * conversionFactor;
+        return `${start.toFixed(2)}-${end.toFixed(2)}`;
+      });
+
+      realData = {
+        labels: realLabels,
+        datasets: [{
+          label: `Bubble Count`,
+          data: counts,
+          backgroundColor: 'rgba(75, 192, 192, 0.5)',
+          borderColor: 'rgb(75, 192, 192)',
+          borderWidth: 1,
+        }]
+      };
+
+      console.log('[VideoResult] Real-world histogram data:', realData);
+    } else {
+      console.log('[VideoResult] No conversionFactor, skipping real-world histogram');
     }
+
     return { px: pxData, real: realData };
-  }, [videoStats, activeRWWidth]);
+  }, [videoStats, conversionFactor]);
 
   const pxChartOptions = {
     responsive: true,
@@ -142,16 +168,16 @@ const VideoResult = () => {
     },
     scales: {
       y: { beginAtZero: true, title: { display: true, text: 'Count' } },
-      x: { title: { display: true, text: `Diameter (${unit})` } },
+      x: { title: { display: true, text: `Diameter (${activeHistUnit})` } },
     },
   };
 
   const handleSave = async () => {
     try {
-      // Calculate real velocity if not already available in memo
+      // Calculate real velocity using velocity state
       let rwVelocity = null;
-      if (videoStats?.meanVelocityY && videoStats?.videoHeight && activeRWHeight) {
-        const rwH = parseFloat(activeRWHeight);
+      if (videoStats?.meanVelocityY && videoStats?.videoHeight && velocityHeight) {
+        const rwH = parseFloat(velocityHeight);
         if (!isNaN(rwH) && rwH > 0) {
           const pxH = videoStats.videoHeight;
           const factor = rwH / pxH;
@@ -164,15 +190,13 @@ const VideoResult = () => {
         videoStats,
         modelDetails,
         imgDimensions: { width: videoStats?.videoWidth, height: videoStats?.videoHeight },
-        realWorldUnit: unit,
-        conversionFactor: (activeRWWidth && videoStats?.videoWidth)
-          ? (parseFloat(activeRWWidth) / videoStats.videoWidth)
-          : null,
+        realWorldUnit: conversionFactor ? activeHistUnit : null,
+        conversionFactor: conversionFactor,
         realWorldVelocity: rwVelocity,
         fileName: uploadedFile?.name,
         histogramData: histogramData.real ? {
-          labels: histogramData.px.labels,
-          pxCounts: histogramData.px.datasets[0].data,
+          labels: histogramData.px!.labels,
+          pxCounts: histogramData.px!.datasets[0].data,
           realCounts: histogramData.real.datasets[0].data
         } : (histogramData.px ? {
           labels: histogramData.px.labels,
@@ -187,15 +211,45 @@ const VideoResult = () => {
     }
   };
 
-  const handleUnitChange = (newUnit: 'cm' | 'mm') => {
-    if (newUnit === unit) return;
-    const multiplier = (unit === 'cm' && newUnit === 'mm') ? 10 :
-      (unit === 'mm' && newUnit === 'cm') ? 0.1 : 1;
-    if (multiplier !== 1) {
-      if (activeRWWidth && !isNaN(parseFloat(activeRWWidth))) setActiveRWWidth((parseFloat(activeRWWidth) * multiplier).toString());
-      if (activeRWHeight && !isNaN(parseFloat(activeRWHeight))) setActiveRWHeight((parseFloat(activeRWHeight) * multiplier).toString());
+  const handleUpdateHistogram = () => {
+    const rwW = parseFloat(histWidth);
+    const rwH = parseFloat(histHeight);
+
+    if (!isNaN(rwW) && !isNaN(rwH) && rwW > 0 && rwH > 0 && videoStats?.videoWidth && videoStats?.videoHeight) {
+      const factor = rwW / videoStats.videoWidth;
+      setConversionFactor(factor);
+      setActiveHistUnit(histUnit);
+    } else {
+      setConversionFactor(null);
     }
-    setUnit(newUnit);
+  };
+
+  const handleHistUnitChange = (newUnit: 'cm' | 'mm') => {
+    if (newUnit === histUnit) return;
+    const multiplier = (histUnit === 'cm' && newUnit === 'mm') ? 10 : (histUnit === 'mm' && newUnit === 'cm') ? 0.1 : 1;
+    if (multiplier !== 1) {
+      if (histWidth && !isNaN(parseFloat(histWidth))) {
+        setHistWidth((parseFloat(histWidth) * multiplier).toString());
+      }
+      if (histHeight && !isNaN(parseFloat(histHeight))) {
+        setHistHeight((parseFloat(histHeight) * multiplier).toString());
+      }
+    }
+    setHistUnit(newUnit);
+  };
+
+  const handleVelocityUnitChange = (newUnit: 'cm' | 'mm') => {
+    if (newUnit === velocityUnit) return;
+    const multiplier = (velocityUnit === 'cm' && newUnit === 'mm') ? 10 : (velocityUnit === 'mm' && newUnit === 'cm') ? 0.1 : 1;
+    if (multiplier !== 1) {
+      if (velocityWidth && !isNaN(parseFloat(velocityWidth))) {
+        setVelocityWidth((parseFloat(velocityWidth) * multiplier).toString());
+      }
+      if (velocityHeight && !isNaN(parseFloat(velocityHeight))) {
+        setVelocityHeight((parseFloat(velocityHeight) * multiplier).toString());
+      }
+    }
+    setVelocityUnit(newUnit);
   };
 
   return (
@@ -232,11 +286,25 @@ const VideoResult = () => {
 
       <Grid container spacing={4} sx={{ width: '100%', maxWidth: 1200, zIndex: 1 }}>
         <Grid size={{ xs: 12, md: 8 }}>
-          <Paper sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 3, boxShadow: 4 }}>
+          <Paper sx={{ p: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderRadius: 3, boxShadow: 4 }}>
             {videoUrl ? (
               <video src={videoUrl} controls style={{ width: '100%', maxHeight: 600, borderRadius: 8 }} />
             ) : (
               <Typography color="text.secondary">No video available</Typography>
+            )}
+
+            {/* Pixel Histogram Section - Always visible if data exists */}
+            {hasHistogram && histogramData.px && (
+              <Box sx={{ width: '100%', height: 300, mt: 2, bgcolor: 'white', p: 2, borderRadius: 2 }}>
+                <Bar options={pxChartOptions} data={histogramData.px} />
+              </Box>
+            )}
+
+            {/* Real-World Histogram Section - Only visible after Update Histogram is clicked */}
+            {conversionFactor && histogramData.real && (
+              <Box sx={{ width: '100%', height: 300, mt: 2, bgcolor: 'white', p: 2, borderRadius: 2 }}>
+                <Bar options={realChartOptions} data={histogramData.real} />
+              </Box>
             )}
           </Paper>
         </Grid>
@@ -258,28 +326,23 @@ const VideoResult = () => {
             <Typography><b>Void Fraction (avg):</b> {videoStats?.voidFractionAvg != null ? (videoStats.voidFractionAvg * 100).toFixed(2) + '%' : '—'}</Typography>
             <Typography><b>Mean Velocity Y:</b> {videoStats?.meanVelocityY != null ? videoStats.meanVelocityY.toFixed(2) + ' px/s' : '—'}</Typography>
 
+            {/* SECTION 1: Real-World Velocity */}
             <Divider sx={{ my: 2 }} />
             <Typography variant="h6" gutterBottom>Real-World Velocity</Typography>
             <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
               <TextField
                 label="Width"
                 size="small"
-                value={realWorldWidth}
-                onChange={(e) => {
-                  setRealWorldWidth(e.target.value);
-                  setActiveRWWidth(e.target.value);
-                }}
+                value={velocityWidth}
+                onChange={(e) => setVelocityWidth(e.target.value)}
                 type="number"
                 fullWidth
               />
               <TextField
                 label="Height"
                 size="small"
-                value={realWorldHeight}
-                onChange={(e) => {
-                  setRealWorldHeight(e.target.value);
-                  setActiveRWHeight(e.target.value);
-                }}
+                value={velocityHeight}
+                onChange={(e) => setVelocityHeight(e.target.value)}
                 type="number"
                 fullWidth
               />
@@ -287,9 +350,9 @@ const VideoResult = () => {
             <FormControl fullWidth size="small" sx={{ mb: 2 }}>
               <InputLabel>Unit</InputLabel>
               <Select
-                value={unit}
+                value={velocityUnit}
                 label="Unit"
-                onChange={(e) => handleUnitChange(e.target.value as 'cm' | 'mm')}
+                onChange={(e) => handleVelocityUnitChange(e.target.value as 'cm' | 'mm')}
               >
                 <MenuItem value="cm">Centimeters (cm)</MenuItem>
                 <MenuItem value="mm">Millimeters (mm)</MenuItem>
@@ -298,9 +361,50 @@ const VideoResult = () => {
 
             {realVelocityY !== null && (
               <Typography variant="h6" color="primary" align="center" sx={{ mb: 2 }}>
-                {realVelocityY.toFixed(2)} {unit}/s
+                {realVelocityY.toFixed(2)} {velocityUnit}/s
               </Typography>
             )}
+
+            {/* SECTION 2: Real-World Units for Histogram */}
+            <Divider sx={{ my: 2 }} />
+            <Typography variant="h6" gutterBottom>Real-World Units (Histogram)</Typography>
+            <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+              <TextField
+                label="Width"
+                size="small"
+                value={histWidth}
+                onChange={(e) => setHistWidth(e.target.value)}
+                type="number"
+                fullWidth
+              />
+              <TextField
+                label="Height"
+                size="small"
+                value={histHeight}
+                onChange={(e) => setHistHeight(e.target.value)}
+                type="number"
+                fullWidth
+              />
+            </Box>
+            <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+              <InputLabel>Unit</InputLabel>
+              <Select
+                value={histUnit}
+                label="Unit"
+                onChange={(e) => handleHistUnitChange(e.target.value as 'cm' | 'mm')}
+              >
+                <MenuItem value="cm">Centimeters (cm)</MenuItem>
+                <MenuItem value="mm">Millimeters (mm)</MenuItem>
+              </Select>
+            </FormControl>
+            <Button
+              variant="contained"
+              onClick={handleUpdateHistogram}
+              disabled={!histWidth || !histHeight}
+              sx={{ mb: 2 }}
+            >
+              Update Histogram
+            </Button>
 
             <Box sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
               <Button startIcon={<DownloadIcon />} variant="contained" onClick={handleDownload}
@@ -332,35 +436,6 @@ const VideoResult = () => {
               </Button>
             </Box>
           </Paper>
-
-          {/* Histogram Section */}
-          {hasHistogram && histogramData.px && (
-            <Paper sx={{ p: 2, mt: 4, borderRadius: 3, boxShadow: 4 }}>
-              <Box sx={{ width: '100%', height: 300, bgcolor: 'white', p: 2, borderRadius: 2 }}>
-                <Bar options={pxChartOptions} data={histogramData.px} />
-              </Box>
-              {histogramData.real && (
-                <Box sx={{ width: '100%', height: 300, mt: 2, bgcolor: 'white', p: 2, borderRadius: 2 }}>
-                  <Bar options={realChartOptions} data={histogramData.real} />
-                </Box>
-              )}
-            </Paper>
-          )}
-
-          {/* DEBUG SECTION - TO BE REMOVED */}
-          <Paper sx={{ p: 2, mt: 2, bgcolor: '#f0f0f0' }}>
-            <Typography variant="h6" color="error">DEBUG INFO</Typography>
-            <Typography variant="body2" component="pre" sx={{ overflowX: 'auto' }}>
-              {JSON.stringify({
-                hasHistogram,
-                videoStatsHistogram: videoStats?.histogram,
-                binEdgesLen: videoStats?.histogram?.binEdges?.length,
-                videoWidth: videoStats?.videoWidth,
-                histogramDataPx: histogramData?.px ? 'Present' : 'Null'
-              }, null, 2)}
-            </Typography>
-          </Paper>
-
         </Grid>
       </Grid>
     </Box>

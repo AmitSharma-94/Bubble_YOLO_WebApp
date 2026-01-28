@@ -86,6 +86,8 @@ export async function runVideoInference(
   const videoWidth = Number(res.headers.get('x-video-width') || NaN);
   const videoHeight = Number(res.headers.get('x-video-height') || NaN);
   const histStr = res.headers.get('x-histogram-data');
+  console.log('[inference.ts] x-histogram-data header:', histStr);
+
   // Handle both raw JSON (legacy) and Base64 (new) for robustness? 
   // Actually, just try/catch or assume Base64 if it looks like it? 
   // Let's assume Base64 since we control backend.
@@ -93,10 +95,18 @@ export async function runVideoInference(
   if (histStr) {
     try {
       histogram = JSON.parse(atob(histStr));
+      console.log('[inference.ts] Histogram parsed (Base64):', histogram);
     } catch (e) {
       // Fallback to raw parse if atob fails (e.g. if backend wasn't updated)
-      try { histogram = JSON.parse(histStr); } catch (e2) { }
+      try {
+        histogram = JSON.parse(histStr);
+        console.log('[inference.ts] Histogram parsed (raw JSON):', histogram);
+      } catch (e2) {
+        console.error('[inference.ts] Failed to parse histogram:', e2);
+      }
     }
+  } else {
+    console.log('[inference.ts] No x-histogram-data header found');
   }
   const trackStr = res.headers.get('x-track-data');
   const tracks = trackStr ? JSON.parse(trackStr) : undefined;
@@ -104,21 +114,27 @@ export async function runVideoInference(
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const hasStats = !Number.isNaN(trackedCount) && !Number.isNaN(confAvg) && !Number.isNaN(confMin) && !Number.isNaN(confMax);
+
+  const statsObject = hasStats ? {
+    trackedCount,
+    confAvg,
+    confMin,
+    confMax,
+    voidFractionAvg: !Number.isNaN(voidFractionAvg) ? voidFractionAvg : null,
+    meanVelocityY: !Number.isNaN(meanVelocityY) ? meanVelocityY : null,
+    videoWidth: !Number.isNaN(videoWidth) ? videoWidth : null,
+    videoHeight: !Number.isNaN(videoHeight) ? videoHeight : null,
+    histogram,
+    tracks
+  } : undefined;
+
+  console.log('[inference.ts] Stats object being returned:', statsObject);
+  console.log('[inference.ts] Histogram in stats:', statsObject?.histogram);
+
   return {
     url,
     frameCount,
-    stats: hasStats ? {
-      trackedCount,
-      confAvg,
-      confMin,
-      confMax,
-      voidFractionAvg: !Number.isNaN(voidFractionAvg) ? voidFractionAvg : null,
-      meanVelocityY: !Number.isNaN(meanVelocityY) ? meanVelocityY : null,
-      videoWidth: !Number.isNaN(videoWidth) ? videoWidth : null,
-      videoHeight: !Number.isNaN(videoHeight) ? videoHeight : null,
-      histogram,
-      tracks
-    } : undefined
+    stats: statsObject
   };
 }
 
