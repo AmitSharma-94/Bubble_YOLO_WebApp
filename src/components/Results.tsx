@@ -37,10 +37,11 @@ const Results = () => {
   const [imgDimensions, setImgDimensions] = useState<{ width: number, height: number }>({ width: 0, height: 0 });
   const [realWorldWidth, setRealWorldWidth] = useState<string>('');
   const [realWorldHeight, setRealWorldHeight] = useState<string>('');
-  // Active values for scaling
+  // Active values for scaling (values currently displayed in the histogram)
   const [activeRWWidth, setActiveRWWidth] = useState<string>('');
   const [activeRWHeight, setActiveRWHeight] = useState<string>('');
-  const [unit, setUnit] = useState<'cm' | 'mm'>('cm');
+  const [unit, setUnit] = useState<'cm' | 'mm'>('cm'); // Selected unit (for input conversion)
+  const [activeUnit, setActiveUnit] = useState<'cm' | 'mm'>('cm'); // Unit currently used in the histogram
   const [conversionFactor, setConversionFactor] = useState<number | null>(null);
 
   const handleDownload = () => {
@@ -59,11 +60,7 @@ const Results = () => {
   };
 
   const handleUpdateHistogram = () => {
-    // Only update when button is clicked. Use active (scaled) values if available, else input.
-    // However, if user hasn't toggled, active might be empty if not synced?
-    // Actually, onChange syncs active. So active should be up to date with input if user typed.
-    // If user toggled, active is scaled.
-    // If we use active here, we respect the scaling.
+    // Only update when button is clicked
     const widthSrc = activeRWWidth || realWorldWidth;
     const heightSrc = activeRWHeight || realWorldHeight;
 
@@ -78,6 +75,9 @@ const Results = () => {
       const pxArea = imgDimensions.width * imgDimensions.height;
       const realArea = rwW * rwH;
       setConversionFactor(realArea / pxArea);
+
+      // Capture the current unit as the active unit for the histogram
+      setActiveUnit(unit);
     } else {
       setConversionFactor(null);
     }
@@ -164,7 +164,7 @@ const Results = () => {
       await saveResults({
         type: 'image',
         detections,
-        realWorldUnit: conversionFactor ? unit : null,
+        realWorldUnit: conversionFactor ? activeUnit : null,
         conversionFactor,
         imgDimensions,
         modelDetails,
@@ -201,21 +201,27 @@ const Results = () => {
     },
     scales: {
       y: { beginAtZero: true, title: { display: true, text: 'Count' } },
-      x: { title: { display: true, text: `Diameter (${unit})` } },
+      x: { title: { display: true, text: `Diameter (${activeUnit})` } },
     },
   };
 
   const handleUnitChange = (newUnit: 'cm' | 'mm') => {
     if (newUnit === unit) return;
+
     const multiplier = (unit === 'cm' && newUnit === 'mm') ? 10 :
       (unit === 'mm' && newUnit === 'cm') ? 0.1 : 1;
 
+    // Convert the input field values for user convenience
     if (multiplier !== 1) {
-      if (activeRWWidth && !isNaN(parseFloat(activeRWWidth))) {
-        setActiveRWWidth((parseFloat(activeRWWidth) * multiplier).toString());
+      if (realWorldWidth && !isNaN(parseFloat(realWorldWidth))) {
+        const convertedWidth = (parseFloat(realWorldWidth) * multiplier).toString();
+        setRealWorldWidth(convertedWidth);
+        setActiveRWWidth(convertedWidth);
       }
-      if (activeRWHeight && !isNaN(parseFloat(activeRWHeight))) {
-        setActiveRWHeight((parseFloat(activeRWHeight) * multiplier).toString());
+      if (realWorldHeight && !isNaN(parseFloat(realWorldHeight))) {
+        const convertedHeight = (parseFloat(realWorldHeight) * multiplier).toString();
+        setRealWorldHeight(convertedHeight);
+        setActiveRWHeight(convertedHeight);
       }
     }
     setUnit(newUnit);
