@@ -37,6 +37,12 @@ const ModelSelector = () => {
   const abortRef = useRef<AbortController | null>(null);
   const cancelToken = useMemo(() => Math.random().toString(36).slice(2), []);
 
+  // Video trimming state
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoDuration, setVideoDuration] = useState<number>(0);
+  const [startTime, setStartTime] = useState<number>(0);
+  const [endTime, setEndTime] = useState<number>(0);
+
   useEffect(() => {
     return () => {
       // Abort on unmount
@@ -71,7 +77,14 @@ const ModelSelector = () => {
     abortRef.current = new AbortController();
     const signal = abortRef.current.signal;
     if (isVideo) {
-      runVideoInference(uploadedFile, detectionType, modelType, modelSize, confidence, { signal, cancelToken })
+      runVideoInference(
+        uploadedFile,
+        detectionType,
+        modelType,
+        modelSize,
+        confidence,
+        { signal, cancelToken, startTime, endTime }
+      )
         .then(({ url, frameCount, stats }) => {
           setProcessedVideoUrl(url);
           setFrameCount(frameCount || null);
@@ -217,11 +230,140 @@ const ModelSelector = () => {
               alignItems: 'center',
               justifyContent: 'flex-start',
             }}>
-              <Typography variant="h6" gutterBottom>{isVideo ? 'Video Preview' : 'Image Preview'}</Typography>
+              <Typography variant="h6" gutterBottom>{isVideo ? 'Video Preview & Trim Selection' : 'Image Preview'}</Typography>
               {isVideo ? (
                 uploadedVideoUrl ? (
-                  <Box sx={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <video src={uploadedVideoUrl} controls style={{ maxWidth: '100%', maxHeight: 400, borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }} />
+                  <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {/* Video Player */}
+                    <video
+                      ref={videoRef}
+                      src={uploadedVideoUrl}
+                      controls
+                      style={{ width: '100%', maxHeight: 300, borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}
+                      onLoadedMetadata={() => {
+                        if (videoRef.current) {
+                          const duration = videoRef.current.duration;
+                          setVideoDuration(duration);
+                          setStartTime(0);
+                          setEndTime(duration);
+                        }
+                      }}
+                    />
+
+                    {/* Trim Selection UI */}
+                    {videoDuration > 0 && (
+                      <Box sx={{ width: '100%', px: 1 }}>
+                        <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>
+                          Select Video Range to Process
+                        </Typography>
+
+                        {/* Timeline visualization */}
+                        <Box sx={{ position: 'relative', height: 60, bgcolor: 'grey.300', borderRadius: 1, mb: 2 }}>
+                          {/* Selected range highlight */}
+                          <Box sx={{
+                            position: 'absolute',
+                            left: `${(startTime / videoDuration) * 100}%`,
+                            width: `${((endTime - startTime) / videoDuration) * 100}%`,
+                            height: '100%',
+                            bgcolor: 'primary.light',
+                            opacity: 0.4,
+                            borderRadius: 1,
+                          }} />
+
+                          {/* Start marker */}
+                          <Box sx={{
+                            position: 'absolute',
+                            left: `${(startTime / videoDuration) * 100}%`,
+                            top: 0,
+                            bottom: 0,
+                            width: 3,
+                            bgcolor: 'primary.main',
+                            cursor: 'ew-resize',
+                            '&::before': {
+                              content: '""',
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              width: 12,
+                              height: 30,
+                              bgcolor: 'primary.main',
+                              borderRadius: 1,
+                            }
+                          }} />
+
+                          {/* End marker */}
+                          <Box sx={{
+                            position: 'absolute',
+                            left: `${(endTime / videoDuration) * 100}%`,
+                            top: 0,
+                            bottom: 0,
+                            width: 3,
+                            bgcolor: 'primary.main',
+                            cursor: 'ew-resize',
+                            '&::before': {
+                              content: '""',
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              width: 12,
+                              height: 30,
+                              bgcolor: 'primary.main',
+                              borderRadius: 1,
+                            }
+                          }} />
+                        </Box>
+
+                        {/* Range sliders */}
+                        <Box sx={{ mb: 1 }}>
+                          <Typography variant="caption" gutterBottom>
+                            Start Time: {startTime.toFixed(2)}s
+                          </Typography>
+                          <Slider
+                            value={startTime}
+                            min={0}
+                            max={videoDuration}
+                            step={0.1}
+                            onChange={(_, value) => {
+                              const newStart = value as number;
+                              if (newStart < endTime - 0.1) {
+                                setStartTime(newStart);
+                                if (videoRef.current) videoRef.current.currentTime = newStart;
+                              }
+                            }}
+                            valueLabelDisplay="auto"
+                            valueLabelFormat={(value) => `${value.toFixed(1)}s`}
+                          />
+                        </Box>
+
+                        <Box>
+                          <Typography variant="caption" gutterBottom>
+                            End Time: {endTime.toFixed(2)}s
+                          </Typography>
+                          <Slider
+                            value={endTime}
+                            min={0}
+                            max={videoDuration}
+                            step={0.1}
+                            onChange={(_, value) => {
+                              const newEnd = value as number;
+                              if (newEnd > startTime + 0.1) {
+                                setEndTime(newEnd);
+                                if (videoRef.current) videoRef.current.currentTime = newEnd;
+                              }
+                            }}
+                            valueLabelDisplay="auto"
+                            valueLabelFormat={(value) => `${value.toFixed(1)}s`}
+                          />
+                        </Box>
+
+                        {/* Duration display */}
+                        <Typography variant="body2" sx={{ mt: 1, textAlign: 'center', fontWeight: 600, color: 'primary.main' }}>
+                          Selected Duration: {(endTime - startTime).toFixed(2)}s
+                        </Typography>
+                      </Box>
+                    )}
                   </Box>
                 ) : (
                   <Typography color="text.secondary" align="center">No video selected</Typography>

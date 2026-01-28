@@ -42,7 +42,7 @@ export async function runVideoInference(
   modelType: string,
   modelSize: string,
   confidence: number,
-  opts?: { signal?: AbortSignal; cancelToken?: string }
+  opts?: { signal?: AbortSignal; cancelToken?: string; startTime?: number; endTime?: number }
 ): Promise<{
   url: string;
   frameCount: number;
@@ -66,6 +66,8 @@ export async function runVideoInference(
   form.append('modelSize', modelSize);
   form.append('conf', String(confidence));
   if (opts?.cancelToken) form.append('cancelToken', opts.cancelToken);
+  if (opts?.startTime !== undefined) form.append('startTime', String(opts.startTime));
+  if (opts?.endTime !== undefined) form.append('endTime', String(opts.endTime));
 
   const res = await fetch(`${import.meta.env.VITE_API_URL}/inference/video`, {
     method: 'POST',

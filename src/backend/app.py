@@ -177,7 +177,9 @@ def inference_video(file: UploadFile = File(...),
     modelType: str = Form(...),
     modelSize: str = Form(...),
     conf: float = Form(50.0),
-    cancelToken: str | None = Form(None)):
+    cancelToken: str | None = Form(None),
+    startTime: float | None = Form(None),
+    endTime: float | None = Form(None)):
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file uploaded")
     try:
@@ -185,6 +187,38 @@ def inference_video(file: UploadFile = File(...),
             input_path = os.path.join(tmpdir, file.filename)
             with open(input_path, 'wb') as f:
                 shutil.copyfileobj(file.file, f)
+            
+            # Trim video if start/end times are provided
+            video_to_process = input_path
+            if startTime is not None or endTime is not None:
+                try:
+                    trimmed_path = os.path.join(tmpdir, f"trimmed_{file.filename}")
+                    cmd = ['ffmpeg', '-i', input_path]
+                    if startTime is not None:
+                        cmd.extend(['-ss', str(startTime)])
+                    if endTime is not None and startTime is not None:
+                        cmd.extend(['-t', str(endTime - startTime)])
+                    elif endTime is not None:
+                        cmd.extend(['-t', str(endTime)])
+                    # Re-encode with H.264 for better OpenCV compatibility
+                    cmd.extend(['-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-y', trimmed_path])
+                    print(f"[APP] Trimming video from {startTime}s to {endTime}s")
+                    print(f"[APP] Command: {' '.join(cmd)}")
+                    result = subprocess.run(cmd, capture_output=True, text=True)
+                    if result.returncode == 0:
+                        video_to_process = trimmed_path
+                        print(f"[APP] Video trimmed successfully")
+                    else:
+                        print(f"[APP] ffmpeg error: {result.stderr}")
+                        print(f"[APP] Continuing with full video")
+                except FileNotFoundError:
+                    print("[APP] ERROR: ffmpeg not found in PATH. Please install ffmpeg to use video trimming.")
+                    print("[APP] Continuing with full video")
+                except Exception as e:
+                    print(f"[APP] Error during video trimming: {e}")
+                    print(f"[APP] Continuing with full video")
+            else:
+                print("[APP] Processing full video (no trimming)")
 
             weights_path = ""
             data_path = ""
@@ -216,12 +250,12 @@ def inference_video(file: UploadFile = File(...),
 
             if modelType == "yolov7":
                 if detectionType == "detect":
-                    total_frames = infer_yolov7det_video(weights_path, data_path, input_path, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
+                    total_frames = infer_yolov7det_video(weights_path, data_path, video_to_process, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
                 else:
-                    total_frames = infer_yolov7seg_video(weights_path, data_path, input_path, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
+                    total_frames = infer_yolov7seg_video(weights_path, data_path, video_to_process, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
             else:
                 if detectionType == "detect":
-                    total_frames = infer_yolov5det_video(weights_path, data_path, input_path, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
+                    total_frames = infer_yolov5det_video(weights_path, data_path, video_to_process, output_path, imgsz=640, conf_thres=ct, iou_thres=0.45, device=DEVICE, cancel_check=cancel_check)
                 else:
                     # Offload YOLOv5 seg video to fresh process
                     worker_path = Path(__file__).parent / 'yolov5' / 'segment' / 'seg_video_worker.py'
@@ -231,7 +265,7 @@ def inference_video(file: UploadFile = File(...),
                         str(worker_path),
                         '--weights', weights_path,
                         '--data', data_path,
-                        '--input', input_path,
+                        '--input', video_to_process,
                         '--output', output_path,
                         '--imgsz', '640',
                         '--conf', str(ct),
